@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 import math
 from functools import wraps
+from csv_data_loader import csv_data_loader
 
 app = Flask(__name__)
 CORS(app)
@@ -17,54 +18,10 @@ STOPWORDS = {
     'to', 'was', 'will', 'with', 'this', 'but', 'they', 'have', 'had'
 }
 
-# Sample document collection
-DOCUMENTS = [
-    {
-        "id": 1,
-        "title": "Introduction to Information Retrieval",
-        "author": "Manning, Raghavan, Schütze",
-        "year": 2008,
-        "category": "Computer Science",
-        "tags": ["IR", "NLP", "Search"],
-        "description": "Comprehensive guide to information retrieval covering indexing, query processing, and ranking algorithms. Topics include boolean retrieval, vector space model, probabilistic models, and evaluation metrics."
-    },
-    {
-        "id": 2,
-        "title": "Modern Information Retrieval",
-        "author": "Baeza-Yates, Ribeiro-Neto",
-        "year": 2011,
-        "category": "Computer Science",
-        "tags": ["IR", "Web Search", "Data Mining"],
-        "description": "Advanced topics in information retrieval including web search, multimedia retrieval, and machine learning approaches. Covers crawling, indexing, and ranking at scale."
-    },
-    {
-        "id": 3,
-        "title": "Search Engines: Information Retrieval in Practice",
-        "author": "Croft, Metzler, Strohman",
-        "year": 2015,
-        "category": "Computer Science",
-        "tags": ["Search Engines", "Web", "Algorithms"],
-        "description": "Practical approach to building and understanding search engines. Discusses evaluation methods, query optimization, and user interaction with search systems."
-    },
-    {
-        "id": 4,
-        "title": "The Art of Computer Programming",
-        "author": "Donald Knuth",
-        "year": 1968,
-        "category": "Computer Science",
-        "tags": ["Algorithms", "Programming", "Classic"],
-        "description": "Fundamental algorithms and computer science concepts. Covers sorting, searching, and data structures with mathematical analysis."
-    },
-    {
-        "id": 5,
-        "title": "Natural Language Processing with Python",
-        "author": "Bird, Klein, Loper",
-        "year": 2009,
-        "category": "Computer Science",
-        "tags": ["NLP", "Python", "NLTK"],
-        "description": "Introduction to NLP using Python and NLTK. Covers text processing, classification, tokenization, and information extraction techniques."
-    }
-]
+# Load documents from CSV file
+print("Loading book data from CSV file...")
+DOCUMENTS = csv_data_loader.load_data()
+print(f"Loaded {len(DOCUMENTS)} books from CSV dataset.")
 
 def require_api_key(view_function):
     @wraps(view_function)
@@ -262,6 +219,28 @@ def get_metrics():
         'indexed_terms': len(ir_system.inverted_index),
         'categories': list(set(doc['category'] for doc in DOCUMENTS))
     })
+
+@app.route('/api/refresh-data', methods=['POST'])
+@require_api_key
+def refresh_data():
+    """Refresh data from CSV file"""
+    try:
+        global DOCUMENTS, ir_system
+        print("Refreshing data from CSV file...")
+        DOCUMENTS = csv_data_loader.refresh_data()
+        ir_system = IRSystem(DOCUMENTS)
+        print(f"Data refreshed successfully. Loaded {len(DOCUMENTS)} books.")
+        return jsonify({
+            'success': True,
+            'message': f'Data refreshed successfully. Loaded {len(DOCUMENTS)} books.',
+            'total_documents': len(DOCUMENTS)
+        })
+    except Exception as e:
+        print(f"Error refreshing data: {e}")
+        return jsonify({
+            'success': False,
+            'message': f'Error refreshing data: {str(e)}'
+        }), 500
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

@@ -109,6 +109,8 @@ function displayResults(results) {
                     <span>👤 ${doc.author}</span>
                     <span>📅 ${doc.year}</span>
                     <span>📁 ${doc.category}</span>
+                    ${doc.rating ? `<span>⭐ ${doc.rating.toFixed(1)}</span>` : ''}
+                    ${doc.pages ? `<span>📖 ${doc.pages} pages</span>` : ''}
                 </div>
                 <div class="result-description">${doc.description}</div>
                 <div class="result-tags">
@@ -172,5 +174,36 @@ async function deleteDocument(id) {
         performSearch();
     } catch (error) {
         console.error('Error deleting document:', error);
+    }
+}
+
+async function refreshData() {
+    if (!confirm('This will refresh the data from Kaggle dataset. This may take a few minutes. Continue?')) return;
+    
+    const button = event.target;
+    const originalText = button.textContent;
+    button.textContent = '🔄 Refreshing...';
+    button.disabled = true;
+    
+    try {
+        const response = await fetch('/api/refresh-data', {
+            method: 'POST',
+            headers: {'x-api-key': API_KEY}
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            alert(`Data refreshed successfully! Loaded ${data.total_documents} books.`);
+            loadMetrics();
+            performSearch();
+        } else {
+            alert(`Error refreshing data: ${data.message}`);
+        }
+    } catch (error) {
+        console.error('Error refreshing data:', error);
+        alert('Error refreshing data. Please check console for details.');
+    } finally {
+        button.textContent = originalText;
+        button.disabled = false;
     }
 }
